@@ -32,6 +32,8 @@ them. Accounts are on the [roadmap](ROADMAP.md).
   [`openspec/specs/live-share`](openspec/specs/live-share/spec.md).
 - **Rides are recorded**: every ride on the GPS is saved as a GPX on the phone, finished or not, with the altitude and,
   when the gauges' lean is on, the lean and G of each point; "My rides" shows the climb and peak leans and shares the file. See [`openspec/specs/ride-recording`](openspec/specs/ride-recording/spec.md).
+- **Roam**: ride with no roadbook; the track is recorded and you are told the speed limit and the cameras as your country
+  allows. See [`openspec/specs/roam`](openspec/specs/roam/spec.md).
 - **Import**: bring in a GPX from any route app or a roadbook file from agentRide, from a file, by "open with" or by a
   link; they stay on the phone, and a GPX is completed with speed limits, roundabouts and cameras. See [`openspec/specs/roadbook-library`](openspec/specs/roadbook-library/spec.md).
 - **Home screen**: the app opens on the map where you are, with a "Where to?" search, your roadbooks, your recent

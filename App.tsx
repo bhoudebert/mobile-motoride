@@ -17,6 +17,7 @@ import { ErrorBoundary } from "./src/ui/ErrorBoundary.tsx";
 import { HomeScreen, roadbookDetail } from "./src/ui/HomeScreen.tsx";
 import { RideScreen } from "./src/ui/RideScreen.tsx";
 import { RidesScreen } from "./src/ui/RidesScreen.tsx";
+import { RoamScreen } from "./src/ui/RoamScreen.tsx";
 import { RideReviewScreen } from "./src/ui/RideReviewScreen.tsx";
 import { ServerScreen } from "./src/ui/ServerScreen.tsx";
 import { SafetyScreen } from "./src/ui/CrashUi.tsx";
@@ -48,6 +49,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 type Screen =
   | { name: "home" }
   | { name: "roadbooks" }
+  | { name: "roam" }
   | { name: "search" }
   | { name: "rides" }
   | { name: "review"; ride: RideMeta }
@@ -210,6 +212,10 @@ export default function App() {
             onBack={() => leave(screen.from)}
           />
         </ErrorBoundary>
+      ) : screen.name === "roam" ? (
+        <ErrorBoundary onBack={home}>
+          <RoamScreen onBack={home} onRideSaved={(m) => saved(m)} />
+        </ErrorBoundary>
       ) : screen.name === "safety" ? (
         <SafetyScreen
           enabled={crashSettings.enabled}
@@ -279,6 +285,7 @@ export default function App() {
           onChoose={setChoice}
           onSearch={() => setScreen({ name: "search" })}
           onRoadbooks={() => setScreen({ name: "roadbooks" })}
+          onRoam={() => setScreen({ name: "roam" })}
           onClearRecents={() => void clear()}
           onImport={() => void library.pick()}
           onRides={() => setScreen({ name: "rides" })}

@@ -15,6 +15,8 @@ export interface SpeedLimit {
   carried: boolean;
   /** The next different limit ahead within 800 m. */
   next: { kmh: number; distanceM: number } | null;
+  /** The country of the road, when the map matching says it (used to roam, spec roam). */
+  country?: string;
 }
 
 export const UNKNOWN_LIMIT: SpeedLimit = { kmh: null, posted: false, carried: false, next: null };

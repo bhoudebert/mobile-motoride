@@ -13,6 +13,8 @@ export const LIVE_LIMIT_EVERY_MS = 8_000;
 export const LIVE_LIMIT_MIN_MOVE_M = 80;
 /** A limit older than this is no longer shown. */
 export const LIVE_LIMIT_FRESH_MS = 90_000;
+/** Roaming with a server of the rider's own, which is not the shared public one (spec roam). */
+export const ROAM_LIMIT_PACE = { everyMs: 4_000, minMoveM: 40 };
 
 export interface LiveLimitState {
   trail: LatLon[];
@@ -25,12 +27,17 @@ export const newLiveLimitState = (): LiveLimitState => ({ trail: [], asked: null
  * Keep the trail of the rider, and say whether a request for the limit is due now (it is a service shared by every
  * rider: slow, and only when it is needed). The state is changed in place.
  */
-export function dueForLimit(state: LiveLimitState, pos: LatLon, time: number): LatLon[] | null {
+export function dueForLimit(
+  state: LiveLimitState,
+  pos: LatLon,
+  time: number,
+  { everyMs, minMoveM } = { everyMs: LIVE_LIMIT_EVERY_MS, minMoveM: LIVE_LIMIT_MIN_MOVE_M },
+): LatLon[] | null {
   const last = state.trail[state.trail.length - 1];
   if (!last || haversineM(last, pos) >= TRAIL_SPACING_M) state.trail = [...state.trail, pos].slice(-TRAIL_POINTS);
   const { asked } = state;
   if (state.trail.length < 2) return null;
-  if (asked && (time - asked.time < LIVE_LIMIT_EVERY_MS || haversineM(asked.pos, pos) < LIVE_LIMIT_MIN_MOVE_M)) {
+  if (asked && (time - asked.time < everyMs || haversineM(asked.pos, pos) < minMoveM)) {
     return null;
   }
   state.asked = { time, pos };
@@ -43,5 +50,6 @@ export function limitFromTrace(res: TraceResponse): SpeedLimit | null {
   if (!edge) return null;
   const { kmh, posted } = effectiveLimit(edge, res.admins);
   const road = edge.names?.find((n) => /^[A-Z]{1,2} ?\d/.test(n)) ?? edge.names?.[0];
-  return { kmh, posted, carried: false, next: null, ...(road ? { road } : {}) };
+  const country = res.admins?.[edge.end_node?.admin_index ?? -1]?.country_code?.toUpperCase();
+  return { kmh, posted, carried: false, next: null, ...(road ? { road } : {}), ...(country ? { country } : {}) };
 }
