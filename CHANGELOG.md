@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/bhoudebert/mobile-motoride/compare/v1.8.0...v1.9.0) (2026-12-12)
+
+
+### Features
+
+* **roam:** ride with no roadbook, recorded, with the limit and cameras ([#113](https://github.com/bhoudebert/mobile-motoride/issues/113)) ([d39c4e5](https://github.com/bhoudebert/mobile-motoride/commit/d39c4e5334e39e83f8e1193a1c8b4b312b158817))
+
 ## [1.8.0](https://github.com/bhoudebert/mobile-motoride/compare/v1.7.0...v1.8.0) (2026-11-21)
 
 
