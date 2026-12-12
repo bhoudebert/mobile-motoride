@@ -35,6 +35,7 @@ export function HomeScreen({
   onChoose,
   onSearch,
   onRoadbooks,
+  onRoam,
   onClearRecents,
   onImport,
   onRides,
@@ -54,6 +55,7 @@ export function HomeScreen({
   onChoose: (choice: GoChoice) => void;
   onSearch: () => void;
   onRoadbooks: () => void;
+  onRoam?: () => void;
   onClearRecents: () => void;
   onImport: () => void;
   onRides: () => void;
@@ -215,6 +217,16 @@ export function HomeScreen({
                 <RoadIcon color={colors.mossText} size={20} />
                 <Text style={styles.chipText}>{t("home.roadbooks")}</Text>
               </Pressable>
+              {onRoam ? (
+                <Pressable
+                  style={styles.chip}
+                  onPress={onRoam}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("home.roam")}
+                >
+                  <Text style={styles.chipText}>{t("home.roam")}</Text>
+                </Pressable>
+              ) : null}
             </View>
             {here.status === "denied" ? (
               <Text style={styles.notice} accessibilityRole="alert">
@@ -372,7 +384,7 @@ const styles = themed(() =>
       paddingHorizontal: 20,
     },
     searchText: { color: colors.ink2, fontFamily: fonts.bold, fontSize: 18 },
-    chips: { paddingTop: 12 },
+    chips: { paddingTop: 12, gap: 8 },
     chip: {
       minHeight: 48,
       borderRadius: radii.pill,

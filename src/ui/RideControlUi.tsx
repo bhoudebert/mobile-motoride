@@ -50,8 +50,11 @@ export function EndConfirm({
   onKeep,
   onEnd,
   top,
+  body,
 }: {
   roadbookName: string;
+  /** What ending does, when it is not the loss of the progress on a roadbook. */
+  body?: string;
   /** The rider pressed Back, not End. */
   leaving: boolean;
   onKeep: () => void;
@@ -73,7 +76,7 @@ export function EndConfirm({
       }
     >
       <Text style={styles.title}>{leaving ? t("ride.end.leave") : t("ride.end.title")}</Text>
-      <Text style={styles.sub}>{t("ride.end.sub", { name: roadbookName })}</Text>
+      <Text style={styles.sub}>{body ?? t("ride.end.sub", { name: roadbookName })}</Text>
     </Sheet>
   );
 }
