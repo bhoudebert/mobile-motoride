@@ -4,6 +4,7 @@ import { Vibration } from "react-native";
 import { haversineM } from "../core/geo.ts";
 import { travelHeading } from "../core/heading.ts";
 import { t } from "../core/i18n/index.ts";
+import type { MotionReading } from "../core/instruments.ts";
 import {
   dueForLimit,
   LIVE_LIMIT_FRESH_MS,
@@ -26,10 +27,12 @@ import { speaks, type VoiceMode } from "../core/voice.ts";
 import { traceLimit } from "../services/liveLimit.ts";
 import { overpass } from "../services/overpass.ts";
 import { startRideService, stopRideService } from "./background.ts";
+import { useCalibration, useInstrumentSettings } from "./instrumentSettings.ts";
 import { RideRecorder } from "./recorder.ts";
 import { useServer } from "./serverSetting.ts";
 import { DANGER_ZONES } from "./settings.ts";
 import { speak, stopSpeaking } from "./speech.ts";
+import { useInstruments } from "./useInstruments.ts";
 
 const VIBRATE_EVERY_MS = 10_000;
 /** Cameras that could not be had are asked for again after this long. */
@@ -66,6 +69,11 @@ export function useRoam(voice: VoiceMode, onSaved?: (meta: RideMeta) => void): R
   // Read by the GPS callback, which is made once: the values of the moment.
   const now = useRef({ server, voice, onSaved });
   now.current = { server, voice, onSaved };
+  // The lean and G of the moment, written by the instruments and read by the recording, as on a roadbook (spec ride-recording).
+  const motion = useRef<MotionReading | null>(null);
+  const [settings] = useInstrumentSettings();
+  const [calibration] = useCalibration();
+  useInstruments({ settings, calibration, active: true, fix: state.fix, shared: motion });
 
   useEffect(() => {
     const name = t("home.roam.name");
@@ -89,7 +97,7 @@ export function useRoam(voice: VoiceMode, onSaved?: (meta: RideMeta) => void): R
     const onFix = (fix: Fix) => {
       const pos: LatLon = [fix.lat, fix.lon];
       // Nothing left to ride: a free ride that ends is a finished one.
-      recorder.add(fix, 0);
+      recorder.add(fix, 0, motion.current);
       heading = travelHeading(fix.headingDeg, fix.speedMps) ?? heading;
 
       const own = now.current.server;

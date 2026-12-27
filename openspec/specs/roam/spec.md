@@ -17,12 +17,18 @@ The home screen SHALL offer "Roam". It SHALL open a screen whose map follows the
 
 ### Requirement: A free ride is recorded
 
-A free ride SHALL be recorded as any ride on the phone's GPS (spec ride-recording), named "Free ride", and saved as completed when it ends. End and the phone's Back SHALL ask before ending it. Crash detection, when on, SHALL watch it; there is no live share in this version.
+A free ride SHALL be recorded as any ride on the phone's GPS (spec ride-recording), named "Free ride", and saved as completed when it ends. When lean or braking is on and the phone is calibrated (spec instruments), each point SHALL carry the lean and the G readings, as on a roadbook. End and the phone's Back SHALL ask before ending it. Crash detection, when on, SHALL watch it; there is no live share in this version.
 
 #### Scenario: Ending
 
 - **WHEN** the rider ends a free ride
 - **THEN** it is in the journal as "Free ride"
+
+#### Scenario: Lean on a free ride
+
+- **GIVEN** lean is on and the phone is calibrated
+- **WHEN** the rider ends a free ride
+- **THEN** the GPX has a lean and a G on each point and My rides shows the peak leans
 
 ### Requirement: The limit of the road, quickly
 
