@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.1](https://github.com/bhoudebert/mobile-motoride/compare/v1.9.0...v1.9.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **roam:** record the lean and the G on a free ride ([#117](https://github.com/bhoudebert/mobile-motoride/issues/117)) ([a2662ae](https://github.com/bhoudebert/mobile-motoride/commit/a2662aeccee6efc8664bd1397bcdfa050048debf))
+
 ## [1.9.0](https://github.com/bhoudebert/mobile-motoride/compare/v1.8.0...v1.9.0) (2026-12-12)
 
 
