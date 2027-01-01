@@ -7,6 +7,7 @@ import {
   keeps,
   parseMeta,
   pointOf,
+  finalizeLean,
   rideId,
   rideExtras,
   rideToGpx,
@@ -149,6 +150,7 @@ const reading = (leanDeg: number) => ({
   peakLeftDeg: 0,
   peakRightDeg: 0,
   turnRate: 0.2,
+  gyroLeanDeg: leanDeg,
 });
 
 test("a point keeps the altitude when the GPS gave one, and the sensor readings when there are some", () => {
@@ -160,10 +162,12 @@ test("a point keeps the altitude when the GPS gave one, and the sensor readings 
   assert.equal(pointOf({ ...fix(50, 3, 1000), altitudeM: null }).altitudeM, undefined);
   assert.equal(pointOf({ ...fix(50, 3, 1000), altitudeM: NaN }).altitudeM, undefined);
   const full = pointOf({ ...fix(50, 3, 1000), altitudeM: 100 }, reading(30));
-  assert.equal(full.leanDeg, 30);
+  assert.equal(full.leanDeg, undefined);
+  assert.equal(full.gyroLeanDeg, 30);
+  assert.equal(full.leanMethod, "gps-course-v1");
   assert.equal(full.brakingG, 0.31);
   assert.equal(full.turnRate, 0.2);
-  assert.ok(Math.abs(full.lateralG! - 0.577) < 0.001);
+  assert.equal(full.lateralG, undefined);
 });
 
 test("the GPX has the elevation in the standard place and the sensor readings as an extension a reader can ignore", () => {
@@ -226,4 +230,29 @@ test("the climb and the peaks are read back with the meta, and a damaged one is 
   assert.equal(back.climbM, undefined);
   assert.equal(back.peakLeftDeg, undefined);
   assert.equal(back.peakRightDeg, 41);
+});
+
+test("finalization centers the estimate, ignores gyro spikes, and retains fresh raw evidence and legacy points", () => {
+  const raw = {
+    accel: { x: 0, y: 1, z: 0 },
+    accelAt: 4000,
+    gyro: { x: 0, y: -0.5, z: 0 },
+    gyroAt: 3990,
+    calibration: { up: { x: 0, y: 1, z: 0 }, forward: { x: 0, y: 0, z: -1 }, right: { x: 1, y: 0, z: 0 }, at: 0 },
+  };
+  const path = Array.from({ length: 9 }, (_, i) =>
+    pointOf({ ...fix(50 + (i * 20) / 111195, 3, i * 1000), speedMps: 20 }, { ...reading(i === 4 ? -54 : 0), raw }),
+  );
+  const result = finalizeLean(path);
+  assert.equal(result[4]?.leanDeg, 0);
+  assert.equal(result[4]?.gyroLeanDeg, -54);
+  assert.deepEqual(result[4]?.raw, raw);
+  assert.equal(result[0]?.leanDeg, undefined);
+  assert.equal(result[0]?.raw, undefined);
+  assert.equal(result[0]?.leanQuality, "unavailable");
+  assert.equal(finalizeLean([{ ...path[0]!, leanMethod: undefined, leanDeg: -54 }])[0]?.leanDeg, -54);
+  const gpx = rideToGpx(meta(), result);
+  assert.match(gpx, /<motoride:imu accel="0.00000 1.00000 0.00000" accelAt="4000"/);
+  assert.match(gpx, /<motoride:gyroLean>-54.0<\/motoride:gyroLean>/);
+  assert.doesNotMatch(gpx, /<motoride:lean>-54/);
 });

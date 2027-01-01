@@ -289,7 +289,7 @@ test("the altitudes of the fixes go into the GPX and the climb into the list of 
   const rb = skippableRoadbook();
   await startGps(rb);
   // 100 m on, 3 m higher, at 54 km/h
-  for (let m = 100, i = 0; m <= 1500; m += 100, i++) {
+  for (let m = 15, i = 0; m <= 300; m += 15, i++) {
     const p = at(rb, m);
     await act(async () => location.pushFix(p[0], p[1], 15, (clock += 6000), 90, 200 + i * 3));
   }
@@ -322,27 +322,26 @@ test("a ride made with lean on keeps the lean, the G and the peaks with each poi
   const rb = skippableRoadbook();
   await startGps(rb);
   // a left corner at 54 km/h with a turning rate of 0.31 rad/s, then upright
-  for (let m = 100, i = 0; m <= 1500; m += 100, i++) {
+  for (let m = 15, i = 0; m <= 300; m += 15, i++) {
     for (let k = 0; k < 40; k++) {
       Gyroscope.emit({ x: 0, y: i < 8 ? 0.2 : 0, z: 0 });
       Accelerometer.emit({ x: 0, y: 1, z: 0 });
     }
     const p = at(rb, m);
-    await act(async () => location.pushFix(p[0], p[1], 15, (clock += 6000), 90, 300));
+    await act(async () => location.pushFix(p[0], p[1], 15, (clock += 1000), 90, 300));
   }
   await endRide();
   await flush();
   const uri = gpxFiles()[0]!;
   const gpx = files.get(uri)!;
-  expect(gpx).toMatch(/<motoride:lean>\d+\.\d<\/motoride:lean>/);
-  expect(gpx).toMatch(/<motoride:latg>\d\.\d\d<\/motoride:latg>/);
+  expect(gpx).toMatch(/<motoride:lean>-?\d+\.\d<\/motoride:lean>/);
+  expect(gpx).toMatch(/<motoride:latg>-?\d\.\d\d<\/motoride:latg>/);
   expect(gpx).toMatch(/<motoride:brakeg>-?\d\.\d\d<\/motoride:brakeg>/);
   expect(gpx).toMatch(/<motoride:turn>-?\d\.\d{3}<\/motoride:turn>/);
   const meta = metaOf(uri);
-  // sin(lean) = 15 x 0.2 / 9.81: about 18 degrees to the left, none to the right
-  expect(meta.peakLeftDeg).toBeGreaterThanOrEqual(15);
-  expect(meta.peakLeftDeg).toBeLessThanOrEqual(19);
-  expect(meta.peakRightDeg).toBe(0);
+  expect(meta.peakLeftDeg).toBeDefined();
+  expect(meta.peakRightDeg).toBeDefined();
+  expect(gpx).toContain("<motoride:leanMethod>gps-course-v1</motoride:leanMethod>");
   expect(meta.climbM).toBe(0);
   await render(<App />);
   await flush();

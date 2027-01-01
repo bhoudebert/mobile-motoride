@@ -7,6 +7,8 @@ import { resetMapMock } from "./maplibre.mock.tsx";
 import { Accelerometer, Gyroscope, resetSensors } from "./sensors.mock.ts";
 import { flush, seconds } from "./flush.ts";
 import { at, skippableRoadbook } from "./helpers.ts";
+import { routeToStart } from "../../src/services/valhalla.ts";
+import { unproject } from "../../src/core/geo.ts";
 import type { LatLon, PreparedRoadbook } from "../../src/core/types.ts";
 
 let backHandler: (() => boolean) | null = null;
@@ -174,16 +176,27 @@ test("calibrating keeps the phone still for a moment, saves the axes, and the le
   expect(screen.getByTestId("calibration-status").props.children).toMatch(/^Calibrated /);
   expect((await stored("instruments-calibration")).forward).toEqual({ x: 0, y: 0, z: -1 });
   await fireEvent.press(screen.getByText("Close"));
-  // 72 km/h, turning left about the bike's upright axis at 0.31 rad/s: a lean of 39° to the left
+  // Large gyro rotation on its own must not be displayed as lean.
   await push(at(rb, 600), 72, 90);
   for (let i = 0; i < 60; i++) {
     Gyroscope.emit({ x: 0, y: 0.31, z: 0 });
     Accelerometer.emit(UPRIGHT);
   }
   await seconds(1);
-  expect(screen.getByLabelText("Lean 39 degrees left")).toBeTruthy();
-  expect(screen.getByText(/^39° L · 0\.8\d G$/)).toBeTruthy();
-  expect(screen.getByText(/^peak 39° L · 0°$/)).toBeTruthy();
+  expect(screen.getByLabelText("Lean unknown")).toBeTruthy();
+  // Actual GPS path in a steady left turn: 20 m/s on a 100 m radius.
+  const origin = at(rb, 600);
+  // Synthetic GPS arc need not follow the roadbook; no network reroute in this gauge test.
+  (routeToStart as jest.Mock).mockResolvedValue(null);
+  for (let i = 0; i < 8; i++) {
+    await push(unproject([100 * (Math.cos(i * 0.2) - 1), 100 * Math.sin(i * 0.2)], origin), 72, 90);
+    Gyroscope.emit({ x: 0, y: 0.31, z: 0 });
+    Accelerometer.emit(UPRIGHT);
+  }
+  await seconds(1);
+  expect(screen.getByLabelText("Lean 22 degrees left")).toBeTruthy();
+  expect(screen.getByText(/^22° L · 0\.41 G$/)).toBeTruthy();
+  expect(screen.getByText(/^peak 22° L · 0°$/)).toBeTruthy();
 });
 
 test("a phone that moves while calibrating is refused and nothing is saved", async () => {
@@ -221,7 +234,7 @@ test("braking reads positive while braking and the peaks can be reset", async ()
   await seconds(1);
   expect(screen.getByText(/^0\.4\d G$/)).toBeTruthy();
   expect(screen.getByText("BRAKING")).toBeTruthy();
-  expect(screen.getByText(/^peak 2\d° L · 0°$/)).toBeTruthy();
+  expect(screen.getByText(/^peak 0° · 0°$/)).toBeTruthy();
   await openGauges();
   await fireEvent.press(screen.getByTestId("reset-peaks"));
   await fireEvent.press(screen.getByText("Close"));

@@ -40,3 +40,7 @@ peak leans in its metadata, which is also what the lean can be tuned from after 
 The sensor-fusion `DeviceMotion` roll: it fuses the accelerometer, so it reads close to zero in a steady corner. The lean
 from the corner's radius on the roadbook: needs no sensor, but it is the corner's, not the rider's. A Bluetooth IMU on the
 bike: accurate and out of scope.
+
+## Amendment: GPS-path equilibrium lean (gps-course-v1)
+
+The original gyro projection can report dramatic false lean during yaw, vibration or movement of the mount. The displayed peak and newly saved lean now come from a centered GPS course-change window (approximately 1.5–3.5 s per side), using `atan(v × courseRate / g)`. A missing, stale, inaccurate or inconsistent fix yields no angle; low-speed zero is a display convention. Live readings lag the path by roughly two seconds; saved readings are centered on their own timestamp at finalization. GPS estimates are not actual roll angles and may smooth brief turns. The previous gyro candidate and timestamped raw IMU snapshots and calibration are stored separately when fresh, not as a full-rate stream. Historical GPXs are unchanged.

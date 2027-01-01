@@ -21,8 +21,8 @@ Done work is removed from this list; what was learnt is added.
   local notifications (free, no push), a push gateway for iOS, or a server that texts or emails the contact.
 - **Crash alerts that need no live share.** Detection raises an alert, and only a ride shared live tells anyone automatically; a server that holds the
   emergency contact (ADR 0028) could send the message itself, which the app cannot do (Play restricts silent SMS).
-- **Gauges, next**: tune the lean from a first real ride (the saved GPX has the readings), then fuse the gyroscope's roll
-  rate with the GPS estimate; show the best corner in "My rides"; check the sensors' signs on iOS (the gauges are Android
+- **Gauges, next**: validate GPS-path lean on real rides and against reference instrumentation; investigate full-rate gyroscope roll
+  fusion with the GPS estimate; show the best corner in "My rides"; check the sensors' signs on iOS (the gauges are Android
   only for now, ADR 0031).
 
 - **Camera direction from `forward`/`backward`.** OpenStreetMap's relative values are not exported (they are relative

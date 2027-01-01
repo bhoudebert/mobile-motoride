@@ -2,6 +2,7 @@ import { detachedRide, type LibraryId } from "../core/serverIdentity.ts";
 import { Directory, File, Paths } from "expo-file-system";
 import {
   parseMeta,
+  finalizeLean,
   rideId,
   rideToGpx,
   serializeMeta,
@@ -63,6 +64,7 @@ export async function clearCheckpoint(): Promise<void> {
 /** Save a track as a GPX with its meta; null when it is not worth keeping (spec ride-recording). */
 export async function saveRide(c: Checkpoint, endedAt: number, state: RideState): Promise<RideMeta | null> {
   if (!worthKeeping(c.points)) return null;
+  const points = finalizeLean(c.points);
   const meta: RideMeta = {
     id: rideId(c.startedAt, c.roadbookName),
     roadbookId: c.roadbookId,
@@ -73,9 +75,9 @@ export async function saveRide(c: Checkpoint, endedAt: number, state: RideState)
     distanceM: trackDistanceM(c.points),
     points: c.points.length,
     state,
-    ...summarizeTrack(c.points),
+    ...summarizeTrack(points),
   };
-  await put(`${meta.id}.gpx`, rideToGpx(meta, c.points));
+  await put(`${meta.id}.gpx`, rideToGpx(meta, points));
   await put(`${meta.id}.json`, serializeMeta(meta));
   return meta;
 }

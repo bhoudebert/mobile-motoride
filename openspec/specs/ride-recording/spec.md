@@ -43,12 +43,18 @@ A ride SHALL NEVER be lost to a failed save. The checkpoint written while the ri
 
 ### Requirement: Keep the readings of the gauges
 
-When lean or braking is on and the phone is calibrated (spec instruments), each point of the track SHALL also carry the lean, the lateral G, the braking G and the smoothed turning rate at that moment. The GPX SHALL write the altitude as the point's standard elevation and the sensor readings as extensions in the application's own namespace, which another program ignores, and its metadata SHALL carry the climb when the track has altitudes and the peak lean to the left and to the right when it has lean readings. The list of rides SHALL say them under the ride's line, as "Climb 412 m · Lean 38° L · 41° R", and say nothing for a ride that has none. A ride made without the gauges SHALL be saved as before.
+When lean or braking is on and the phone is calibrated (spec instruments), the track SHALL retain the braking G,
+smoothed turning rate, legacy gyro-based lean, and fresh accelerometer and gyro vector snapshots (with their receipt
+timestamps and calibration axes) when available. It SHALL retain GPS accuracy when available. On save or checkpoint
+recovery, new motion points SHALL receive the centered GPS-path lean estimate and lateral G only where supported, with
+a method and quality marker; unsupported angles SHALL be absent, not zero. Older recordings SHALL NOT be rewritten.
+The GPX SHALL write altitude as standard elevation and other readings as extensions in the app namespace; its metadata
+SHALL carry climb and peaks from supported lean estimates. A ride without gauges SHALL have no motion readings.
 
 #### Scenario: A ride with lean on
 
 - **WHEN** the rider ends a ride made with lean on and the phone calibrated
-- **THEN** the GPX has a lean, a lateral G, a braking G and a turning rate on each point, and My rides shows the peak leans
+- **THEN** the GPX preserves available sensor evidence, and supported points have estimated lean and lateral G; My rides shows supported peak leans
 
 ### Requirement: My rides
 
