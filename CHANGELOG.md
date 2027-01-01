@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.2](https://github.com/bhoudebert/mobile-motoride/compare/v1.9.1...v1.9.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **instruments:** estimate lean from GPS path and preserve sensor evidence ([#119](https://github.com/bhoudebert/mobile-motoride/issues/119)) ([94998cd](https://github.com/bhoudebert/mobile-motoride/commit/94998cd9c5d6d41a1006a38c13bcf05729563e81))
+
 ## [1.9.1](https://github.com/bhoudebert/mobile-motoride/compare/v1.9.0...v1.9.1) (2026-12-27)
 
 
