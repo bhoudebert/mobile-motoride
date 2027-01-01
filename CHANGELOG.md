@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.3](https://github.com/bhoudebert/mobile-motoride/compare/v1.9.2...v1.9.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **review:** recalculate historical lean from GPS ([#124](https://github.com/bhoudebert/mobile-motoride/issues/124)) ([0f4ba31](https://github.com/bhoudebert/mobile-motoride/commit/0f4ba31848afc7de1bd4a8bdfba87c381b97079b))
+
 ## [1.9.2](https://github.com/bhoudebert/mobile-motoride/compare/v1.9.1...v1.9.2) (2027-01-01)
 
 
