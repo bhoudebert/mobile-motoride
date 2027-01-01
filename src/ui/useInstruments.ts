@@ -12,6 +12,7 @@ import {
   type MotionReading,
   type Vec3,
 } from "../core/instruments.ts";
+import { liveLean } from "../core/leanEstimate.ts";
 import type { Fix } from "../core/types.ts";
 
 export interface InstrumentValues {
@@ -72,6 +73,8 @@ export function useInstruments({
   const elevation = useRef(new Elevation());
   const heading = useRef<number | null>(null);
   const speed = useRef<number | null>(null);
+  const fixes = useRef<Fix[]>([]);
+  const fixReceivedAt = useRef(0);
   const slope = useRef<number | null>(null);
   const motion = useRef<Motion | null>(null);
   const latest = useRef<MotionReading | null>(null);
@@ -80,6 +83,9 @@ export function useInstruments({
   useEffect(() => {
     elevation.current = new Elevation();
     slope.current = null;
+    speed.current = null;
+    fixes.current = [];
+    fixReceivedAt.current = 0;
     heading.current = null;
     latest.current = null;
     setValues(NONE);
@@ -88,6 +94,10 @@ export function useInstruments({
   useEffect(() => {
     if (!active || !fix) return;
     speed.current = fix.speedMps;
+    fixReceivedAt.current = Date.now();
+    if (fix.time > (fixes.current.at(-1)?.time ?? -Infinity)) {
+      fixes.current = [...fixes.current.filter((p) => fix.time - p.time <= 8000), fix];
+    }
     heading.current = compassHeading(heading.current, fix.headingDeg, fix.speedMps);
     const e = elevation.current.push(fix.altitudeM, fix.lat, fix.lon, fix.speedMps);
     slope.current = e.slopePct;
@@ -106,18 +116,37 @@ export function useInstruments({
     const m = new Motion(calibration);
     motion.current = m;
     let gyro: Vec3 = { x: 0, y: 0, z: 0 };
+    let gyroAt = 0;
     Accelerometer.setUpdateInterval(SENSOR_MS);
     Gyroscope.setUpdateInterval(SENSOR_MS);
     const gyroSub = Gyroscope.addListener((g) => {
       gyro = { x: g.x, y: g.y, z: g.z };
+      gyroAt = Date.now();
     });
     const accelSub = Accelerometer.addListener((a) => {
-      latest.current = m.push({ x: a.x, y: a.y, z: a.z }, gyro, speed.current, slope.current);
+      const now = Date.now();
+      const accel = { x: a.x, y: a.y, z: a.z };
+      const fresh = now - fixReceivedAt.current <= 3500;
+      const reading = m.push(
+        accel,
+        gyro,
+        fresh ? speed.current : null,
+        slope.current,
+        fresh ? liveLean(fixes.current) : undefined,
+      );
+      if (gyroAt > 0 && now - gyroAt <= 500 && [accel, gyro].every((v) => Object.values(v).every(Number.isFinite))) {
+        reading.raw = { accel, accelAt: now, gyro, gyroAt, calibration };
+      }
+      latest.current = reading;
       if (shared) shared.current = latest.current;
     });
     const show = setInterval(() => {
       const reading = latest.current;
-      if (reading) setValues((v) => ({ ...v, motion: reading }));
+      if (reading) {
+        const display =
+          Date.now() - fixReceivedAt.current > 3500 ? { ...reading, leanDeg: null, lateralG: null } : reading;
+        setValues((v) => ({ ...v, motion: display }));
+      }
     }, SHOW_MS);
     return () => {
       clearInterval(show);

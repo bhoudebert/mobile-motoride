@@ -30,7 +30,7 @@ export const gauges: Translated<typeof English> = {
   "gauges.widget.slope.title": "Pente",
   "gauges.widget.slope.detail": "Sur les 150 derniers mètres",
   "gauges.widget.lean.title": "Angle d'inclinaison",
-  "gauges.widget.lean.detail": "Avec G latéral et maxima · capteurs du téléphone",
+  "gauges.widget.lean.detail": "Estimation GPS différée · pas une mesure du roulis",
   "gauges.widget.braking.title": "G de freinage",
   "gauges.widget.braking.detail": "Freinage et accélération · capteurs du téléphone",
   "gauges.holdStill": "Ne bougez pas le téléphone…",

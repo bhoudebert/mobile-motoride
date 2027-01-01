@@ -166,31 +166,25 @@ test("below 5 m/s the lean is 0, and an impossible one is capped at 70°", () =>
 
 const cal = calibrate(still(UPRIGHT), 0) as Exclude<ReturnType<typeof calibrate>, string>;
 
-test("riding round a left corner reads left lean, and the peaks keep the most of each side", () => {
+test("GPS-supported lean sets peaks; gyro rotation alone does not", () => {
   const m = new Motion(cal);
-  let r = m.push(UPRIGHT, { x: 0, y: 0, z: 0 }, 20);
+  const supported = (degrees: number) => ({ degrees, quality: "gps-supported" as const });
+  let r = m.push(UPRIGHT, { x: 0, y: 0, z: 0 }, 20, null, supported(0));
   assert.equal(r.leanDeg, 0);
-  // the gyroscope turns about the bike's upright axis (+y) to the left, then to the right
-  for (let i = 0; i < 60; i++) r = m.push(UPRIGHT, { x: 0, y: 0.31, z: 0 }, 20);
-  near(r.leanDeg, 39, 1);
-  near(r.peakLeftDeg, 39, 1);
+  for (let i = 0; i < 60; i++) r = m.push(UPRIGHT, { x: 0, y: -0.5, z: 0 }, 20, null, supported(0));
+  assert.ok(r.gyroLeanDeg < -50);
   assert.equal(r.peakRightDeg, 0);
-  for (let i = 0; i < 60; i++) r = m.push(UPRIGHT, { x: 0, y: -0.2, z: 0 }, 20);
-  assert.ok(r.leanDeg < 0);
-  near(r.peakRightDeg, (Math.asin((20 * 0.2) / 9.81) * 180) / Math.PI, 1);
-  near(r.peakLeftDeg, 39, 1);
-  for (let i = 0; i < 200; i++) m.push(UPRIGHT, { x: 0, y: 0, z: 0 }, 20); // upright again
+  r = m.push(UPRIGHT, { x: 0, y: 0.31, z: 0 }, 20, null, supported(32));
+  assert.equal(r.peakLeftDeg, 32);
+  r = m.push(UPRIGHT, { x: 0, y: -0.2, z: 0 }, 20, null, supported(-22));
+  assert.equal(r.peakRightDeg, 22);
+  assert.equal(r.peakLeftDeg, 32);
   m.resetPeaks();
-  r = m.push(UPRIGHT, { x: 0, y: 0, z: 0 }, 20);
-  near(r.peakLeftDeg, 0, 1e-3);
-  near(r.peakRightDeg, 0, 1e-3);
-});
-
-test("a turn about any other axis than the bike's upright one is not lean", () => {
-  const m = new Motion(cal);
-  let r = m.push(UPRIGHT, { x: 0, y: 0, z: 0 }, 20);
-  for (let i = 0; i < 60; i++) r = m.push(UPRIGHT, { x: 0.5, y: 0, z: 0.5 }, 20);
-  near(r.leanDeg, 0, 0.01);
+  r = m.push(UPRIGHT, { x: 0.5, y: 0, z: 0.5 }, 20);
+  assert.equal(r.leanDeg, null);
+  assert.equal(r.lateralG, null);
+  assert.equal(r.peakLeftDeg, 0);
+  assert.equal(r.peakRightDeg, 0);
 });
 
 test("braking is positive and accelerating negative, along the bike's forward axis", () => {
@@ -231,10 +225,10 @@ test("the slope term is zero when unknown, and an impossible grade is capped", (
   assert.equal(slopeG(900), slopeG(35));
 });
 
-test("with no GPS speed the lean is 0", () => {
+test("with no GPS speed the lean is unknown", () => {
   const m = new Motion(cal);
   const r = m.push(UPRIGHT, { x: 0, y: 0.5, z: 0 }, null);
-  assert.equal(r.leanDeg, 0);
+  assert.equal(r.leanDeg, null);
 });
 
 function roundV(v: Vec3): Vec3 {

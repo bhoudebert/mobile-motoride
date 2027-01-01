@@ -81,7 +81,7 @@ test("a free ride made with lean on keeps the lean and the G with each point, as
       Gyroscope.emit({ x: 0, y: 0.2, z: 0 });
       Accelerometer.emit({ x: 0, y: 1, z: 0 });
     }
-    await act(async () => location.pushFix(50.6 + i * 0.0003, 3.4, 15, 1000 + i * 6000, 0));
+    await act(async () => location.pushFix(50.6 + i * 0.000135, 3.4, 15, 1000 + i * 1000, 0));
     await flush();
   }
   await fireEvent.press(screen.getByLabelText("End the free ride"));
@@ -89,5 +89,7 @@ test("a free ride made with lean on keeps the lean and the G with each point, as
   unmount();
   await flush();
   const gpx = [...files].find(([k]) => k.endsWith(".gpx"))?.[1];
-  expect(gpx).toMatch(/<motoride:lean>\d+\.\d<\/motoride:lean>/);
+  expect(gpx).toContain("<motoride:lean>0.0</motoride:lean>");
+  expect(gpx).toContain("<motoride:leanQuality>gps-supported</motoride:leanQuality>");
+  expect(gpx).toContain("<motoride:gyroLean>");
 });

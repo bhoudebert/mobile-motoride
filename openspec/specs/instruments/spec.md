@@ -45,19 +45,24 @@ other cards.
 
 ### Requirement: Lean and G from the phone's sensors
 
-The system SHALL compute lean, lateral G and braking G from the phone's accelerometer and gyroscope and the GPS speed, with no
-sensor placed on the bike. With the phone fixed to the bike (handlebar, tank or dashboard, screen facing the rider), the lean is
-the angle whose sine is the speed times the turning rate about the bike's upright axis, divided by 9.81 m/s²; the lateral G is
-its tangent. The braking G is the acceleration along the bike's forward axis, positive when braking, with the road's slope taken off (the slope reading of the last 150 m, capped at 35 %, none while it is unknown), so that a steady climb or descent is not read as a force. Left leans are positive.
-Below 5 m/s the lean and the lateral G SHALL be shown as 0 (a slow turn is the steering, not the lean) and a lean beyond 70° SHALL be capped.
-
-The reading is indicative: it depends on the mount and on the sensors of the phone, and SHALL be labelled as such where the
-rider turns it on.
+The system SHALL estimate the equilibrium lean from GPS path curvature, using signed course change over a centered window
+of approximately two seconds either side and GPS speed: `atan(v × courseRate / 9.81)`. Left is positive. Lateral G is
+its tangent. In a coordinated steady turn this approximates lean, not measured motorcycle roll. The live gauge is delayed
+by the window; below 5 m/s it shows zero by convention, not a measured angle. Unknown or invalid GPS speed, large fix
+gaps, poor accuracy, implausible chord distances or curvature, and stale fixes SHALL produce an unknown reading instead of
+a peak. An isolated gyro rotation SHALL NOT set a lean peak. The gyro-based estimate is retained separately for diagnosis.
+The braking G is the acceleration along the bike's forward axis, positive when braking, with the road's slope taken off
+(the last 150 m, capped at 35 %, none while unknown). Readings SHALL be labelled estimates.
 
 #### Scenario: A steady corner
 
-- **WHEN** the bike turns at 20 m/s with a turning rate about its upright axis of 0.31 rad/s
-- **THEN** the lean is 39° and the lateral G 0.82
+- **WHEN** supported GPS fixes show a steady left turn at 20 m/s and course rate 0.31 rad/s
+- **THEN** the estimated lean is about 32° left and lateral G is about 0.63
+
+#### Scenario: A transient gyro spike on a straight road
+
+- **WHEN** the gyroscope reports a large turn but good GPS fixes describe a straight path
+- **THEN** the lean and its peaks follow the GPS path, not the gyro spike
 
 #### Scenario: A steady climb
 

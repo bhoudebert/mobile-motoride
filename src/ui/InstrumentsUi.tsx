@@ -138,14 +138,18 @@ export function InstrumentsOverlay({
           side={landscape}
           testID="gauge-lean"
           label={t("gauges.lean")}
-          value={motion ? `${leanText(motion.leanDeg)} · ${gText(motion.lateralG)}` : "–"}
+          value={
+            motion && motion.leanDeg !== null && motion.lateralG !== null
+              ? `${leanText(motion.leanDeg)} · ${gText(motion.lateralG)}`
+              : "–"
+          }
           sub={
             motion
               ? t("gauges.lean.peak", { left: leanText(motion.peakLeftDeg), right: leanText(-motion.peakRightDeg) })
               : undefined
           }
           name={
-            motion
+            motion && motion.leanDeg !== null
               ? t(motion.leanDeg >= 0 ? "gauges.lean.left" : "gauges.lean.right", {
                   degrees: Math.round(Math.abs(motion.leanDeg)),
                 })

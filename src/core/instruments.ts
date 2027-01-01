@@ -1,3 +1,4 @@
+import type { LeanEstimate } from "./leanEstimate.ts";
 import { haversineM } from "./geo.ts";
 import { HEADING_MIN_SPEED_MPS, travelHeading } from "./heading.ts";
 import { formatNumber, t } from "./i18n/index.ts";
@@ -184,9 +185,19 @@ export function leanDeg(speedMps: number, turningRate: number): number {
 /** The sideways force of a corner, in g: the tangent of the lean. */
 export const lateralG = (lean: number): number => Math.tan((lean * Math.PI) / 180);
 
+export interface SensorSnapshot {
+  accel: Vec3;
+  accelAt: number;
+  gyro: Vec3;
+  gyroAt: number;
+  calibration: Calibration;
+}
+
 export interface MotionReading {
-  leanDeg: number;
-  lateralG: number;
+  leanDeg: number | null;
+  lateralG: number | null;
+  gyroLeanDeg: number;
+  raw?: SensorSnapshot;
   /** Positive when braking, negative when accelerating. */
   brakingG: number;
   peakLeftDeg: number;
@@ -234,18 +245,26 @@ export class Motion {
    * `accel` in g, gravity included; `gyro` in rad/s; `speedMps` from the GPS, 0 when unknown; `slopePct` the road's
    * grade (up positive), taken off the braking G so that a climb or a descent does not read as a force.
    */
-  push(accel: Vec3, gyro: Vec3, speedMps: number | null, slopePct: number | null = null): MotionReading {
+  push(
+    accel: Vec3,
+    gyro: Vec3,
+    speedMps: number | null,
+    slopePct: number | null = null,
+    estimate: LeanEstimate = { degrees: null, quality: "unavailable" },
+  ): MotionReading {
     this.recent.push(dot(gyro, this.cal.up));
     if (this.recent.length > MEDIAN_OF) this.recent.shift();
     const turning = Math.max(-MAX_TURNING_RATE, Math.min(MAX_TURNING_RATE, median(this.recent)));
     this.rate += MOTION_SMOOTHING * (turning - this.rate);
     this.along += MOTION_SMOOTHING * (dot(accel, this.cal.forward) - slopeG(slopePct) - this.along);
-    const lean = leanDeg(speedMps ?? 0, this.rate);
-    if (lean > this.left) this.left = lean;
-    if (-lean > this.right) this.right = -lean;
+    const gyroLean = leanDeg(speedMps ?? 0, this.rate);
+    const lean = estimate.degrees;
+    if (lean !== null && lean > this.left) this.left = lean;
+    if (lean !== null && -lean > this.right) this.right = -lean;
     return {
       leanDeg: lean,
-      lateralG: lateralG(lean),
+      lateralG: lean === null ? null : lateralG(lean),
+      gyroLeanDeg: gyroLean,
       brakingG: -this.along,
       peakLeftDeg: this.left,
       peakRightDeg: this.right,

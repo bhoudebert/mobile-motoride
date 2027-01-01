@@ -65,8 +65,9 @@ and stationary ones are left out (`core/recording.ts`), a checkpoint is written 
 screen is left, or, for a closed app, at the next launch (marked recovered). The GPX metadata names the roadbook it
 followed and, for an agentRide roadbook, agentRide's own number and name (`origin` in the roadbook file): a reader takes a
 match only when the name agrees too (ADR 0027). With the gauges on, a point also keeps the GPS altitude and, when lean or braking
-is on, the lean, G and turning rate (`useInstruments` shares its latest reading with the recorder through a ref); the GPX
-writes `<ele>` and `motoride:` extensions, and the metadata the climb and the peak leans (`summarizeTrack`).
+is on, the braking G, gyro candidate, turning rate and fresh IMU snapshot (`useInstruments` shares its latest reading with the recorder through a ref).
+`finalizeLean` centers the GPS-path lean and lateral G on each new motion point when the ride is saved or recovered; the GPX
+writes `<ele>` and `motoride:` extensions, and the metadata the climb and the supported peak leans (`summarizeTrack`).
 `RidesScreen` lists, shares (expo-sharing) and deletes.
 
 ## Live sharing
@@ -313,9 +314,11 @@ Gauges at the left of the ride screen, each with a switch (spec instruments, ADR
 points, `Elevation` (smoothed altitude, a climb that counts a rise only above 3 m, the slope over the last 150 m), the
 calibration of the phone on its mount, and `Motion` (lean, lateral G, braking G, peaks). `ui/useInstruments.ts` feeds it
 from the GPS fix (`useRide` hands out the last `fix`, with its altitude) and, only while lean or braking is on and the phone is
-calibrated, from `expo-sensors` (accelerometer and gyroscope at about 20 Hz, shown four times a second). The lean is
-`asin(speed × turning rate about the bike's upright axis ÷ g)`: the accelerometer is useless in a steady corner, where it
-reads gravity along the bike's own axis. A median over the last seven samples drops a knock on the phone. The switches and the
+calibrated, from `expo-sensors` (accelerometer and gyroscope at about 20 Hz, shown four times a second).
+`core/leanEstimate.ts` estimates equilibrium lean as `atan(speed × GPS course change rate ÷ g)` over a centered window
+with quality gates; the live reading is delayed by approximately two seconds. Unreliable samples do not set peaks.
+The old gyro estimate, with its median filter, remains a diagnostic only; the accelerometer alone cannot measure roll in a steady corner.
+The switches and the
 calibration are kept in AsyncStorage (`ui/instrumentSettings.ts`). The card (`ui/InstrumentsUi.tsx`) is a `Sheet`.
 
 ## Not built yet

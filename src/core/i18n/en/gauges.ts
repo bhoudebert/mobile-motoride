@@ -27,7 +27,7 @@ export const gauges = {
   "gauges.widget.slope.title": "Slope",
   "gauges.widget.slope.detail": "Over the last 150 m",
   "gauges.widget.lean.title": "Lean angle",
-  "gauges.widget.lean.detail": "With lateral G and peaks · phone sensors",
+  "gauges.widget.lean.detail": "GPS-path estimate · delayed, not measured roll",
   "gauges.widget.braking.title": "Braking G",
   "gauges.widget.braking.detail": "Braking and acceleration · phone sensors",
   "gauges.holdStill": "Hold the phone still…",

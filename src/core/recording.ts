@@ -1,6 +1,7 @@
 import { haversineM } from "./geo.ts";
 import { slugify } from "./gpx.ts";
-import { Elevation, type MotionReading } from "./instruments.ts";
+import { estimateLean, LEAN_METHOD, type LeanQuality } from "./leanEstimate.ts";
+import { Elevation, lateralG, type MotionReading, type SensorSnapshot } from "./instruments.ts";
 import type { Fix, RoadbookOrigin } from "./types.ts";
 import { t } from "./i18n/index.ts";
 
@@ -26,6 +27,11 @@ export interface TrackPoint {
   lateralG?: number;
   brakingG?: number;
   turnRate?: number;
+  accuracyM?: number;
+  gyroLeanDeg?: number;
+  leanMethod?: typeof LEAN_METHOD;
+  leanQuality?: LeanQuality;
+  raw?: SensorSnapshot;
 }
 
 export type RideState = "completed" | "stopped" | "recovered";
@@ -66,16 +72,33 @@ export const pointOf = (fix: Fix, motion: MotionReading | null = null): TrackPoi
   lon: fix.lon,
   time: fix.time,
   speedMps: fix.speedMps,
+  ...(fix.accuracyM !== null && Number.isFinite(fix.accuracyM) ? { accuracyM: fix.accuracyM } : {}),
   ...(typeof fix.altitudeM === "number" && Number.isFinite(fix.altitudeM) ? { altitudeM: fix.altitudeM } : {}),
   ...(motion
     ? {
-        leanDeg: motion.leanDeg,
-        lateralG: motion.lateralG,
+        leanMethod: LEAN_METHOD,
+        gyroLeanDeg: motion.gyroLeanDeg,
+        ...(motion.raw && Math.abs(fix.time - motion.raw.accelAt) <= 2000 ? { raw: motion.raw } : {}),
         brakingG: motion.brakingG,
         turnRate: motion.turnRate,
       }
     : {}),
 });
+
+/** New motion recordings are finalized against the actual centered GPS track, not a delayed live gauge.
+ * Legacy checkpoints lack the method marker and retain their original readings. */
+export function finalizeLean(points: TrackPoint[]): TrackPoint[] {
+  return points.map((p, index) => {
+    if (p.leanMethod !== LEAN_METHOD) return p;
+    const { degrees, quality } = estimateLean(points, index);
+    const { leanDeg: _lean, lateralG: _g, ...rest } = p;
+    return {
+      ...rest,
+      leanQuality: quality,
+      ...(degrees === null ? {} : { leanDeg: degrees, lateralG: lateralG(degrees) }),
+    };
+  });
+}
 
 /** The climb, and the peak leans, of a track: only what the track has the readings for. */
 export function summarizeTrack(points: TrackPoint[]): Pick<RideMeta, "climbM" | "peakLeftDeg" | "peakRightDeg"> {
@@ -153,7 +176,15 @@ export function rideToGpx(meta: RideMeta, points: TrackPoint[]): string {
   const title = `${meta.roadbookName}, ${iso(meta.startedAt).slice(0, 10)}`;
   const trkpts = points
     .map((p) => {
+      const vec = (v: { x: number; y: number; z: number }) => [v.x, v.y, v.z].map((n) => n.toFixed(5)).join(" ");
       const ext = [
+        p.accuracyM !== undefined ? `<motoride:accuracy>${p.accuracyM.toFixed(1)}</motoride:accuracy>` : "",
+        p.leanMethod ? `<motoride:leanMethod>${p.leanMethod}</motoride:leanMethod>` : "",
+        p.leanQuality ? `<motoride:leanQuality>${p.leanQuality}</motoride:leanQuality>` : "",
+        p.gyroLeanDeg !== undefined ? `<motoride:gyroLean>${p.gyroLeanDeg.toFixed(1)}</motoride:gyroLean>` : "",
+        p.raw
+          ? `<motoride:imu accel="${vec(p.raw.accel)}" accelAt="${p.raw.accelAt}" gyro="${vec(p.raw.gyro)}" gyroAt="${p.raw.gyroAt}" up="${vec(p.raw.calibration.up)}" forward="${vec(p.raw.calibration.forward)}" calibratedAt="${p.raw.calibration.at}"/>`
+          : "",
         p.speedMps !== null ? `<motoride:speed>${p.speedMps.toFixed(1)}</motoride:speed>` : "",
         p.leanDeg !== undefined ? `<motoride:lean>${p.leanDeg.toFixed(1)}</motoride:lean>` : "",
         p.lateralG !== undefined ? `<motoride:latg>${p.lateralG.toFixed(2)}</motoride:latg>` : "",
