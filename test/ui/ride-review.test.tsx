@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import App from "../../App.tsx";
 import { setLanguage } from "../../src/core/i18n/index.ts";
+import { LEAN_METHOD } from "../../src/core/leanEstimate.ts";
 import { rideToGpx, serializeMeta, type RideMeta, type TrackPoint } from "../../src/core/recording.ts";
 import { dirs, files, resetFiles } from "./filesystem.mock.ts";
 import { flush } from "./flush.ts";
@@ -24,7 +25,15 @@ const track = (gauges: boolean): TrackPoint[] => {
       time: T0 + i * 1000,
       speedMps: v,
       altitudeM: 100 + (i < 60 ? i : 120 - i) * 0.5,
-      ...(gauges ? { leanDeg: i === 30 ? 38 : i === 100 ? -20 : 0, lateralG: 0.2, brakingG: i === 90 ? 0.7 : 0 } : {}),
+      ...(gauges
+        ? {
+            leanMethod: LEAN_METHOD,
+            leanQuality: "gps-supported",
+            leanDeg: i === 30 ? 38 : i === 100 ? -20 : 0,
+            lateralG: 0.2,
+            brakingG: i === 90 ? 0.7 : 0,
+          }
+        : {}),
     };
   });
 };
@@ -193,4 +202,37 @@ test("the review is in French in French, with French figures", async () => {
   expect(screen.getByLabelText("Freinage le plus fort : 0,70 G")).toBeTruthy();
   expect(screen.getByLabelText("Lecture")).toBeTruthy();
   expect(screen.getByLabelText("Retour à Mes sorties")).toBeTruthy();
+});
+
+test("opening a legacy ride replaces false lean peaks, marks and replay without changing the saved ride", async () => {
+  put(
+    "legacy",
+    track(true).map(({ leanMethod: _method, leanQuality: _quality, ...p }) => p),
+  );
+  const gpx = files.get(`${folder}legacy.gpx`);
+  const summary = files.get(`${folder}legacy.json`);
+  await openReview();
+  expect(screen.getByText(/GPS-based lean estimate recalculated/)).toBeTruthy();
+  expect(screen.getByLabelText("Peak lean: 0° · 0°")).toBeTruthy();
+  expect(screen.queryByLabelText(/Peak lean 38° L/)).toBeNull();
+  expect((sources["marks"] as any).features).toHaveLength(1);
+  expect(files.get(`${folder}legacy.gpx`)).toEqual(gpx);
+  expect(files.get(`${folder}legacy.json`)).toEqual(summary);
+  await fireEvent.press(screen.getByLabelText("Play"));
+  await act(async () => {
+    jest.advanceTimersByTime(1000);
+  });
+  expect(screen.getByTestId("review-readout").props.children).toMatch(/Lean 0°/);
+});
+
+test("a legacy ride without usable speeds does not display its unreliable lean values", async () => {
+  put(
+    "no-speed",
+    track(true).map(({ leanMethod: _method, leanQuality: _quality, ...p }) => ({ ...p, speedMps: null })),
+  );
+  await openReview();
+  expect(screen.getByText(/GPS-based lean estimate unavailable/)).toBeTruthy();
+  expect(screen.queryByLabelText(/^Peak lean/)).toBeNull();
+  expect(screen.queryByLabelText(/^Lateral G/)).toBeNull();
+  expect(screen.getByLabelText("Hardest braking: 0.70 G")).toBeTruthy();
 });

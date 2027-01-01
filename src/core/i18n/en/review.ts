@@ -13,6 +13,10 @@ export const review = {
   "review.stat.climb": "Climb",
   "review.stat.descent": "Descent",
   "review.stat.lean": "Peak lean",
+  "review.lean.reanalysed":
+    "GPS-based lean estimate recalculated from the track. Original GPX unchanged. This is not measured roll.",
+  "review.lean.estimated": "GPS-based lean estimate, not measured roll.",
+  "review.lean.unavailable": "GPS-based lean estimate unavailable: insufficient usable fixes.",
   "review.stat.leanBoth": "{left} · {right}",
   "review.stat.lateral": "Lateral G",
   "review.stat.brake": "Hardest braking",

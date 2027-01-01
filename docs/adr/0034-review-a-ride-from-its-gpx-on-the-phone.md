@@ -34,3 +34,10 @@ is a later step and must not change what a ride is.
 - **Storing the figures at the end of a ride.** The meta already holds a few; computing from the track keeps one source of truth and
   lets old rides and shared files be reviewed the same way.
 - **Reviewing only on a server.** It would give nothing to a rider without one, which is most of them.
+
+## Amendment: Historical lean estimates
+
+The review parses the estimator version, quality and GPS accuracy when available. Legacy lean and lateral G readings are replaced in
+memory by the same centered GPS equilibrium estimate used for new recordings (ADR 0031), once per opening of the review. The GPX
+and recorded metadata are unchanged. The review labels the estimate and omits unavailable angles rather than falling back to the
+old gyro-derived values. Already-finalized estimates are read as saved. Listing rides remains based on the saved summaries.

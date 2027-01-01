@@ -30,6 +30,26 @@ the units of the gauges (spec instruments). A figure the file does not hold SHAL
 - **WHEN** a ride was recorded with the lean and braking gauges off
 - **THEN** the review shows distance, durations, speeds and climb, and no lean or G
 
+### Requirement: Reanalyse legacy lean on review
+
+When a ride contains legacy lean or lateral G readings without the GPS estimator method, the review SHALL recalculate those readings once
+on opening from its GPS track using the same versioned estimator as ride recording (spec instruments). The peak figures, map marks and replay
+SHALL use the recalculated readings. Missing or unsupported estimates SHALL NOT fall back to the original readings or be interpolated across
+a missing estimate. Points already marked with the current estimator SHALL retain their saved readings and quality. A ride with no lean
+readings or estimator marker SHALL NOT gain lean readings. The review SHALL identify recalculated lean as a GPS-based equilibrium estimate,
+not measured roll, and explain when estimates are unavailable. The GPX and its saved metadata SHALL remain unchanged; the list of rides SHALL
+not read all tracks to recalculate them.
+
+#### Scenario: An older ride with a false peak
+
+- **WHEN** a legacy ride has a large lean reading on a straight path that supports a GPS estimate
+- **THEN** its review shows the corrected peak and replay, not the original spike, without altering the GPX
+
+#### Scenario: GPS cannot support an estimate
+
+- **WHEN** the track lacks the speed or valid surrounding fixes needed for an estimate
+- **THEN** the review does not show the old angle or lateral G as a substitute
+
 ### Requirement: The map of the ride
 
 The review SHALL draw the track on the map, in four colours by speed (under 40, 40 to 70, 70 to 100 and over 100 km/h) with a legend, the

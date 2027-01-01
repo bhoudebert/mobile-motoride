@@ -14,6 +14,7 @@ import {
   nextReplaySpeed,
   profile,
   replayAt,
+  reanalyseReviewLean,
   reviewRide,
   SPEED_STEPS_KMH,
   timeline,
@@ -90,7 +91,9 @@ export function RideReviewScreen({ ride, onBack }: { ride: RideMeta; onBack: () 
   );
 }
 
-function Review({ points }: { points: TrackPoint[] }) {
+function Review({ points: recorded }: { points: TrackPoint[] }) {
+  const { points, historical } = useMemo(() => reanalyseReviewLean(recorded), [recorded]);
+  const hasEstimator = useMemo(() => points.some((p) => p.leanMethod !== undefined), [points]);
   const review = useMemo(() => reviewRide(points), [points]);
   const tl = useMemo(() => timeline(points), [points]);
   const trace = useMemo(() => traceCollection(points), [points]);
@@ -265,7 +268,7 @@ function Review({ points }: { points: TrackPoint[] }) {
           {review.descentM !== null ? (
             <Stat label={t("review.stat.descent")} value={metresText(review.descentM)} />
           ) : null}
-          {review.peakLeft || review.peakRight ? (
+          {review.hasLean ? (
             <Stat
               label={t("review.stat.lean")}
               value={t("review.stat.leanBoth", {
@@ -281,6 +284,17 @@ function Review({ points }: { points: TrackPoint[] }) {
           {review.accel ? <Stat label={t("review.stat.accel")} value={gText(review.accel.value)} /> : null}
         </View>
 
+        {hasEstimator ? (
+          <Text style={styles.estimateNote}>
+            {t(
+              review.hasLean
+                ? historical
+                  ? "review.lean.reanalysed"
+                  : "review.lean.estimated"
+                : "review.lean.unavailable",
+            )}
+          </Text>
+        ) : null}
         <Profile
           title={t("review.profile.speed")}
           values={samples.map((s) => s.kmh)}
@@ -446,6 +460,7 @@ const styles = themed(() =>
       gap: 10,
     },
     section: { color: colors.ink, fontFamily: fonts.bold, fontSize: 16 },
+    estimateNote: { color: colors.ink2, fontFamily: fonts.sans, fontSize: 12 },
     readout: { color: colors.ink, fontFamily: fonts.mono, fontSize: 13 },
     controls: { flexDirection: "row", gap: 10 },
     control: {

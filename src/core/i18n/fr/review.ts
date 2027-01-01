@@ -15,6 +15,10 @@ export const review: Translated<typeof English> = {
   "review.stat.climb": "Dénivelé positif",
   "review.stat.descent": "Dénivelé négatif",
   "review.stat.lean": "Inclinaison maximale",
+  "review.lean.reanalysed":
+    "Inclinaison estimée par GPS, recalculée à partir de la trace. GPX original inchangé. Ce n’est pas une mesure du roulis.",
+  "review.lean.estimated": "Inclinaison estimée par GPS, pas une mesure du roulis.",
+  "review.lean.unavailable": "Inclinaison estimée par GPS indisponible : positions exploitables insuffisantes.",
   "review.stat.leanBoth": "{left} · {right}",
   "review.stat.lateral": "G latéral",
   "review.stat.brake": "Freinage le plus fort",
