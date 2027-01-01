@@ -1,5 +1,7 @@
 import type { FeatureCollection, LineString, Point } from "geojson";
 import { haversineM } from "./geo.ts";
+import { lateralG } from "./instruments.ts";
+import { estimateLean, LEAN_METHOD } from "./leanEstimate.ts";
 import {
   STATES_OF_RIDE,
   summarizeTrack,
@@ -13,7 +15,7 @@ import type { LatLon, RoadbookOrigin } from "./types.ts";
 // ---- Reading a ride back from its GPX (spec ride-review, ADR 0034)
 
 const num = (s: string | undefined): number | null => {
-  if (s === undefined) return null;
+  if (s === undefined || s.trim() === "") return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 };
@@ -34,6 +36,13 @@ export function parseRideGpx(text: string): TrackPoint[] {
     const time = Date.parse(tag(body, "time") ?? "");
     if (lat === null || lon === null || !Number.isFinite(time)) continue;
     const p: TrackPoint = { lat, lon, time, speedMps: num(tag(body, "motoride:speed")) };
+    const accuracy = num(tag(body, "motoride:accuracy"));
+    if (accuracy !== null) p.accuracyM = accuracy;
+    if (tag(body, "motoride:leanMethod") === LEAN_METHOD) p.leanMethod = LEAN_METHOD;
+    const quality = tag(body, "motoride:leanQuality");
+    if (quality === "gps-supported" || quality === "low-speed" || quality === "unavailable") p.leanQuality = quality;
+    const gyroLean = num(tag(body, "motoride:gyroLean"));
+    if (gyroLean !== null) p.gyroLeanDeg = gyroLean;
     const ele = num(tag(body, "ele"));
     if (ele !== null) p.altitudeM = ele;
     const lean = num(tag(body, "motoride:lean"));
@@ -47,6 +56,27 @@ export function parseRideGpx(text: string): TrackPoint[] {
     points.push(p);
   }
   return points;
+}
+
+/** Review-only correction of legacy lean. Keep the saved points intact and leave new recordings alone. */
+export function reanalyseReviewLean(points: TrackPoint[]): { points: TrackPoint[]; historical: boolean } {
+  const legacy = (p: TrackPoint) =>
+    p.leanMethod !== LEAN_METHOD && (p.leanDeg !== undefined || p.lateralG !== undefined);
+  if (!points.some(legacy)) return { points, historical: false };
+  return {
+    historical: true,
+    points: points.map((p, index) => {
+      if (!legacy(p)) return p;
+      const { degrees, quality } = estimateLean(points, index);
+      const { leanDeg: _lean, lateralG: _g, ...rest } = p;
+      return {
+        ...rest,
+        leanMethod: LEAN_METHOD,
+        leanQuality: quality,
+        ...(degrees === null ? {} : { leanDeg: degrees, lateralG: lateralG(degrees) }),
+      };
+    }),
+  };
 }
 
 const unescapeXml = (s: string): string =>
@@ -146,7 +176,9 @@ export interface Review {
   descentM: number | null;
   minAltitudeM: number | null;
   maxAltitudeM: number | null;
-  /** Null unless the gauges were on. */
+  /** Whether any angle is supported, including a zero angle. */
+  hasLean: boolean;
+  /** Null unless the gauges were on and a peak exists. */
   peakLeft: Peak | null;
   peakRight: Peak | null;
   maxLateralG: number | null;
@@ -171,11 +203,15 @@ export function reviewRide(points: TrackPoint[]): Review {
   let maxMps = 0;
   const altitudes: number[] = [];
   let hasMotion = false;
+  let hasLean = false;
+  let hasLateral = false;
   points.forEach((p, i) => {
     const v = speedAt(points, i);
     if (v > maxMps) maxMps = v;
     if (p.altitudeM !== undefined && Number.isFinite(p.altitudeM)) altitudes.push(p.altitudeM);
-    if (p.leanDeg !== undefined || p.brakingG !== undefined) hasMotion = true;
+    if (p.leanDeg !== undefined && Number.isFinite(p.leanDeg)) hasLean = true;
+    if (p.lateralG !== undefined && Number.isFinite(p.lateralG)) hasLateral = true;
+    if (p.leanDeg !== undefined || p.lateralG !== undefined || p.brakingG !== undefined) hasMotion = true;
     const q = points[i - 1];
     if (!q) return;
     distanceM += haversineM([q.lat, q.lon], [p.lat, p.lon]);
@@ -207,9 +243,10 @@ export function reviewRide(points: TrackPoint[]): Review {
     descentM: altitudes.length > 0 ? Math.round(descent) : null,
     minAltitudeM: altitudes.length > 0 ? Math.min(...altitudes) : null,
     maxAltitudeM: altitudes.length > 0 ? Math.max(...altitudes) : null,
+    hasLean,
     peakLeft: left,
     peakRight: right,
-    maxLateralG: lateral ? lateral.value : null,
+    maxLateralG: lateral ? lateral.value : hasLateral ? 0 : null,
     brake: hasMotion ? best(points, (p) => p.brakingG) : null,
     accel: hasMotion ? best(points, (p) => (p.brakingG === undefined ? undefined : -p.brakingG)) : null,
   };
@@ -378,7 +415,7 @@ export function replayAt(points: TrackPoint[], tl: Timeline, replayMs: number): 
     time: mix(a.time, b.time),
     kmh: mix(speedAt(points, i), speedAt(points, Math.min(i + 1, points.length - 1))) * 3.6,
     altitudeM: opt(a.altitudeM, b.altitudeM),
-    leanDeg: opt(a.leanDeg, b.leanDeg),
+    leanDeg: a.leanDeg === undefined || (f > 0 && b.leanDeg === undefined) ? null : opt(a.leanDeg, b.leanDeg),
     brakingG: opt(a.brakingG, b.brakingG),
     index: i,
     progress: tl.totalMs > 0 ? ms / tl.totalMs : 0,

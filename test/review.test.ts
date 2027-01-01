@@ -7,11 +7,13 @@ import {
   parseRideGpx,
   profile,
   replayAt,
+  reanalyseReviewLean,
   reviewRide,
   speedClass,
   timeline,
   traceCollection,
 } from "../src/core/review.ts";
+import { LEAN_METHOD } from "../src/core/leanEstimate.ts";
 import { rideToGpx, type RideMeta, type TrackPoint } from "../src/core/recording.ts";
 
 const T0 = Date.UTC(2026, 9, 20, 9, 0, 0);
@@ -231,4 +233,81 @@ test("the replay speeds go round", () => {
   assert.equal(nextReplaySpeed(10), 30);
   assert.equal(nextReplaySpeed(300), 10);
   assert.equal(nextReplaySpeed(7), 10);
+});
+
+test("legacy false peaks are recalculated from GPS without mutating recorded points", () => {
+  const points = ride(9, 20, 0, 0, (i) => ({
+    leanDeg: i === 4 ? -54 : 0,
+    lateralG: i === 4 ? -1.38 : 0,
+    brakingG: 0.3,
+  }));
+  const original = structuredClone(points);
+  const result = reanalyseReviewLean(points);
+  assert.equal(result.historical, true);
+  assert.equal(result.points[4]!.leanDeg, 0);
+  assert.equal(result.points[4]!.lateralG, 0);
+  assert.equal(result.points[4]!.brakingG, 0.3);
+  assert.equal(result.points[4]!.leanQuality, "gps-supported");
+  assert.equal(result.points[0]!.leanDeg, undefined);
+  assert.equal(result.points[0]!.lateralG, undefined);
+  assert.equal(reviewRide(result.points).peakRight, null);
+  assert.equal(reviewRide(result.points).hasLean, true);
+  assert.equal(reviewRide(result.points).maxLateralG, 0);
+  assert.deepEqual(points, original);
+});
+
+test("historical turns are estimated with the correct sign and bad fixes do not retain raw angles", () => {
+  const points = Array.from({ length: 9 }, (_, i): TrackPoint => ({
+    lat: (100 * Math.sin(i * 0.2)) / 111195,
+    lon: (100 * (Math.cos(i * 0.2) - 1)) / 111195,
+    time: T0 + i * 1000,
+    speedMps: 20,
+    leanDeg: 54,
+    lateralG: 1.38,
+  }));
+  const corrected = reanalyseReviewLean(points).points;
+  assert.ok(Math.abs(corrected[4]!.leanDeg! - 22.18) < 0.1);
+  assert.equal(marksOf(reviewRide(corrected))[0]!.side, "left");
+  for (const extra of [{ speedMps: null }, { accuracyM: 40 }]) {
+    const bad = points.map((p, i) => (i === 4 ? { ...p, ...extra } : p));
+    const parsed = parseRideGpx(rideToGpx(meta(bad), bad));
+    const result = reanalyseReviewLean(parsed).points;
+    assert.equal(result[4]!.leanDeg, undefined);
+    assert.equal(result[4]!.lateralG, undefined);
+    assert.equal(result[4]!.leanQuality, "unavailable");
+  }
+});
+
+test("current estimator readings, including unsupported points, and gauge-free tracks are not reanalysed", () => {
+  const points = ride(9, 20, 0, 0, (i) => ({
+    leanMethod: LEAN_METHOD,
+    leanQuality: i === 4 ? "gps-supported" : "unavailable",
+    ...(i === 4 ? { leanDeg: 25, lateralG: 0.47 } : {}),
+    accuracyM: 4.2,
+    gyroLeanDeg: 53.9,
+  }));
+  const parsed = parseRideGpx(rideToGpx(meta(points), points));
+  assert.deepEqual(
+    parsed,
+    points.map((p) => ({ ...p, lon: Number(p.lon.toFixed(6)) })),
+  );
+  assert.equal(reanalyseReviewLean(parsed).points, parsed);
+  assert.equal(reanalyseReviewLean(parsed).historical, false);
+  const bare = ride(9, 20, 0, 0, () => ({ brakingG: 0.3 }));
+  assert.equal(reanalyseReviewLean(bare).points, bare);
+  const mixed = [...points, ...ride(9, 20, 9, 180, () => ({ leanDeg: 54 }))];
+  const result = reanalyseReviewLean(mixed);
+  assert.equal(result.historical, true);
+  assert.equal(result.points[4], points[4]);
+  assert.equal(result.points[0], points[0]);
+  assert.equal(result.points[13]!.leanDeg, 0);
+});
+
+test("replay does not present a stale angle between a supported and an unsupported estimate", () => {
+  const points = ride(3, 20, 0, 0, (i) => (i === 0 ? { leanDeg: 15 } : i === 2 ? { leanDeg: -20 } : {}));
+  const tl = timeline(points);
+  assert.equal(replayAt(points, tl, 0)!.leanDeg, 15);
+  assert.equal(replayAt(points, tl, 500)!.leanDeg, null);
+  assert.equal(replayAt(points, tl, 1500)!.leanDeg, null);
+  assert.equal(replayAt(points, tl, 2000)!.leanDeg, -20);
 });
